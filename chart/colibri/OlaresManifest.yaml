@@ -8,7 +8,7 @@ metadata:
   title: Colibri
   description: Run Qwen3.8-Flash-Next locally with colibri (CUDA). OpenAI-compatible API + chat UI.
   icon: https://app.cdn.olares.com/appstore/default/defaulticon.webp
-  version: 0.1.1
+  version: 0.1.2
   categories:
   - AI
   - Developer Tools
@@ -66,7 +66,7 @@ spec:
     requiredCpu: "2"
     limitedCpu: "22"
     requiredMemory: 28Gi
-    limitedMemory: 80Gi
+    limitedMemory: 88Gi
     requiredDisk: 200Gi
     limitedDisk: 400Gi
     requiredGPUMemory: 22Gi
@@ -102,8 +102,8 @@ envs:
   type: string
   editable: true
   applyOnChange: true
-  default: "56"
-  description: "RAM budget in GB for the expert cache (keep below the 80Gi pod limit)."
+  default: "72"
+  description: "RAM budget in GB for the expert cache (keep below the 88Gi pod limit)."
 - envName: COLI_VRAM
   required: false
   type: string

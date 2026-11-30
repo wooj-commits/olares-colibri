@@ -1,6 +1,6 @@
 image:
   repository: ghcr.io/wooj-commits/olares-colibri
-  # 0.1.1 is a chart-only fix; the boot script and image are unchanged.
+  # 0.1.2 is a chart-only memory raise; the boot script and image are unchanged.
   tag: "0.1.0"
   pullPolicy: IfNotPresent
 
@@ -10,7 +10,7 @@ workloads:
 
 defaults:
   COLI_MODEL_ID: qwen38-flash-next
-  COLI_RAM: "56"
+  COLI_RAM: "72"
   COLI_VRAM: "20"
   COLI_CTX: ""
   COLI_EXTRA_ARGS: ""
@@ -22,7 +22,7 @@ resources:
     memory: 28Gi
   limits:
     cpu: "22"
-    memory: 80Gi
+    memory: 88Gi
 
 # Filled by Olares at install time
 userspace:
