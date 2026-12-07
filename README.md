@@ -16,7 +16,7 @@ the revision colibri pins, ~186 GB).
    colibri's own resumable, sha256-checked downloader. The container log prints a
    progress line every 15 s; the Colibri entrance shows a status page meanwhile.
 2. Then it runs `coli web` (API on :8000, chat UI on :8790) with `--gpu 0
-   --vram 20 --ram 72`.
+   --vram 21 --ram 72`.
 
 Uninstalling the app deletes appData, which includes the downloaded model.
 
@@ -26,7 +26,7 @@ Uninstalling the app deletes appData, which includes the downloaded model.
 |---|---|---|
 | `COLI_MODEL_ID` | `qwen38-flash-next` | or `qwen38-flash-next-iq2xs` / `-iq3` (unsloth GGUFs, 80/88 GB, ~10-20x faster on a 24 GB card) |
 | `COLI_RAM` | 72 | expert-cache RAM budget, GB |
-| `COLI_VRAM` | 20 | `--vram`, GB |
+| `COLI_VRAM` | 21 | `--vram`, GB |
 | `COLI_CTX` | auto | context tokens |
 | `COLI_EXTRA_ARGS` | | extra `coli web` flags |
 | `COLI_API_KEY` | | optional bearer key on the API. When empty, the chart sets `COLI_ALLOW_INSECURE_BIND=1` so `coli web` can bind `0.0.0.0` behind the private Olares entrances. If you set a key, that flag is not set and the API requires the bearer token. |

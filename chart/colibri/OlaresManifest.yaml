@@ -8,7 +8,7 @@ metadata:
   title: Colibri
   description: Run Qwen3.8-Flash-Next locally with colibri (CUDA). OpenAI-compatible API + chat UI.
   icon: https://app.cdn.olares.com/appstore/default/defaulticon.webp
-  version: 0.1.2
+  version: 0.1.3
   categories:
   - AI
   - Developer Tools
@@ -109,8 +109,8 @@ envs:
   type: string
   editable: true
   applyOnChange: true
-  default: "20"
-  description: "VRAM budget in GB passed as --vram (GPU share requested is 22Gi)."
+  default: "21"
+  description: "VRAM budget in GB passed as --vram (GPU share requested is 22Gi; 21 leaves headroom on that slice)."
 - envName: COLI_CTX
   required: false
   type: string

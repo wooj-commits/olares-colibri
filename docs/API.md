@@ -6,7 +6,7 @@ It describes the **live deployment** on Woojin's Olares One (`woojinc1205`), not
 | | |
 |---|---|
 | Upstream | [JustVugg/colibri](https://github.com/JustVugg/colibri) v2.2.0, image built at commit `e479104ae01bdc40ce81e675299b1d230891b321` |
-| Olares packaging | [wooj-commits/olares-colibri](https://github.com/wooj-commits/olares-colibri) chart **0.1.2** (container image tag `0.1.0`) |
+| Olares packaging | [wooj-commits/olares-colibri](https://github.com/wooj-commits/olares-colibri) chart **0.1.3** (container image tag `0.1.0`) |
 | Hardware | Olares One: RTX 5090 Laptop 24 GB, 96 GB RAM, NVMe |
 | Model | Qwen3.8-Flash-Next FP8 (`Qwen/Qwen3.8-Flash-Next-FP8`), catalog id **`qwen38-flash-next`** |
 | Measured speed (this host) | ~12 s to first token, ~3.5–3.7 tok/s generating, ~4.8 tok/s reading the prompt |
