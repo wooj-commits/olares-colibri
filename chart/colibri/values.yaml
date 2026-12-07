@@ -1,6 +1,6 @@
 image:
   repository: ghcr.io/wooj-commits/olares-colibri
-  # 0.1.3 is a chart-only COLI_VRAM raise (20 -> 21); the boot script and image are unchanged.
+  # 0.1.4 switches the default model to the 80 GB UD-IQ2_XS GGUF; the boot script and image are unchanged.
   tag: "0.1.0"
   pullPolicy: IfNotPresent
 
@@ -9,8 +9,8 @@ workloads:
     replicaCount: 1
 
 defaults:
-  COLI_MODEL_ID: qwen38-flash-next
-  COLI_RAM: "72"
+  COLI_MODEL_ID: qwen38-flash-next-iq2xs
+  COLI_RAM: "54"
   COLI_VRAM: "21"
   COLI_CTX: ""
   COLI_EXTRA_ARGS: ""
@@ -22,7 +22,7 @@ resources:
     memory: 28Gi
   limits:
     cpu: "22"
-    memory: 88Gi
+    memory: 72Gi
 
 # Filled by Olares at install time
 userspace:
