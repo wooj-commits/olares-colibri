@@ -6,10 +6,10 @@ It describes the **live deployment** on Woojin's Olares One (`woojinc1205`), not
 | | |
 |---|---|
 | Upstream | [JustVugg/colibri](https://github.com/JustVugg/colibri) v2.2.0, image built at commit `e479104ae01bdc40ce81e675299b1d230891b321` |
-| Olares packaging | [wooj-commits/olares-colibri](https://github.com/wooj-commits/olares-colibri) chart **0.1.3** (container image tag `0.1.0`) |
+| Olares packaging | [wooj-commits/olares-colibri](https://github.com/wooj-commits/olares-colibri) chart **0.1.4** (container image tag `0.1.0`) |
 | Hardware | Olares One: RTX 5090 Laptop 24 GB, 96 GB RAM, NVMe |
-| Model | Qwen3.8-Flash-Next FP8 (`Qwen/Qwen3.8-Flash-Next-FP8`), catalog id **`qwen38-flash-next`** |
-| Measured speed (this host) | ~12 s to first token, ~3.5–3.7 tok/s generating, ~4.8 tok/s reading the prompt |
+| Model | Qwen3.8-Flash-Next unsloth UD-IQ2_XS GGUF (~80 GB), catalog id **`qwen38-flash-next-iq2xs`** |
+| Measured speed (this host) | 7 Dec 2026, streaming, `enable_thinking: false`: first token in ~2.0–2.1 s on a unique ~1,700-token prompt (~840 prompt tok/s); ~67 tok/s generating after warmup, ~75–88 tok/s once warm. The previous 186 GB FP8 model was ~10 prompt tok/s and ~5.1 tok/s generating. |
 
 The engine is `coli web` (OpenAI- and Anthropic-compatible gateway on port 8000, chat UI on 8790). Behavior below is taken from that pinned gateway source and from this chart. Anything not confirmed against the running process is marked **unverified**.
 
@@ -47,17 +47,17 @@ Those `4c98fecb0` / `4c98fecb1` labels are the current Olares entrance ids. They
 Send exactly:
 
 ```text
-qwen38-flash-next
+qwen38-flash-next-iq2xs
 ```
 
-The gateway 404s any other `model` value (`model_not_found`). Do not use the upstream registry default `qwen3.8-flash-next-colibri`; this chart serves the catalog id.
+The gateway 404s any other `model` value (`model_not_found`). Clients still sending the previous id `qwen38-flash-next` get 404. Do not use the upstream registry default `qwen3.8-flash-next-colibri`; this chart serves the catalog id.
 
 ### Endpoints (all on the API process, port 8000)
 
 | Method | Path | Notes |
 |---|---|---|
 | `GET` | `/v1/models` | OpenAI list. `data[0].id` is the model id; `context_length` and `max_model_len` are the live window; `input_modalities` is `["text"]` or `["text","image"]`. |
-| `GET` | `/v1/models/qwen38-flash-next` | Same object as one list entry. |
+| `GET` | `/v1/models/qwen38-flash-next-iq2xs` | Same object as one list entry. |
 | `POST` | `/v1/chat/completions` | Primary chat API. JSON or SSE (`"stream": true`). |
 | `POST` | `/v1/completions` | Legacy completions. Exists; prefer chat. |
 | `POST` | `/v1/messages` | Anthropic Messages API. |
@@ -141,7 +141,7 @@ A missing or wrong key returns HTTP 401:
 
 | Field | Behavior |
 |---|---|
-| `model` | Must be `qwen38-flash-next`. |
+| `model` | Must be `qwen38-flash-next-iq2xs`. |
 | `messages` | `system`, `user`, `assistant`, `tool`. A trailing non-empty `assistant` message **continues** that turn (Anthropic-style). Send `reasoning_content` back on past assistant turns so the KV prefix can be reused. |
 | `stream` | `true` for SSE (`Content-Type: text/event-stream`), ending with `data: [DONE]`. |
 | `stream_options.include_usage` | If `true`, a final chunk carries `usage`. |
@@ -160,7 +160,7 @@ Hosted-platform fields such as `user`, `store`, `metadata`, `service_tier`, `par
 
 ### Context length
 
-`COLI_CTX` is empty, so the gateway picks the largest of 16 384, 32 768, 65 536, 131 072, and 262 144 tokens (this family's maximum) that fits the memory plan. The family's fallback default is 8 192 if even 16 384 would not fit. **The live value is unverified from this box** (the entrance requires an Olares login). Read it from `GET /v1/models` (`context_length` / `max_model_len`) or authenticated `GET /health` (`context_tokens`). To pin it, set `COLI_CTX` in the app's settings.
+`COLI_CTX` is empty, so the gateway picks the largest of 16 384, 32 768, 65 536, 131 072, and 262 144 tokens (this family's maximum) that fits the memory plan. The family's fallback default is 8 192 if even 16 384 would not fit. **The live window on this install is 65 536 tokens** (`context_length` / `max_model_len` on `GET /v1/models`, and `context_tokens` on `GET /health`). To pin it, set `COLI_CTX` in the app's settings.
 
 ---
 
@@ -171,7 +171,7 @@ On Qwen3.8-Flash-Next, thinking is **on by default** at `xhigh`. The template op
 - Non-streaming: `choices[0].message.reasoning_content` (reasoning) and `choices[0].message.content` (the answer).
 - Streaming: `choices[0].delta.reasoning_content` first, then `choices[0].delta.content`. Markers are not leaked into `content`.
 
-The model emits reasoning before the answer, so time-to-first-**content** token is 12 s plus however long the reasoning took at ~3.5 tok/s. Clients that only read `content` will sit silent during that period. Prefer streaming, and show or log `reasoning_content` if the user should see progress.
+The model emits reasoning before the answer, so time-to-first-**content** token is the prefill wait (about 2 s on a unique ~1,700-token prompt with thinking off) plus however long the reasoning took at ~75–88 tok/s once warm. Clients that only read `content` will sit silent during that period. Prefer streaming, and show or log `reasoning_content` if the user should see progress.
 
 To turn thinking off:
 
@@ -206,7 +206,7 @@ The Qwen3.8 family can take **one image per request** as an OpenAI `image_url` /
 
 - Send a **base64 `data:` URI**. Remote `http(s)://` URLs are not fetched (400). Local file paths are disabled on this server (`COLI_IMAGE_ROOT` is unset).
 - At most 8192×8192 pixels.
-- **Unverified:** whether the official FP8 checkpoint on this host actually loaded its vision tower. If it did not, an image request returns 400 (`this engine loaded no vision tower`). Check `input_modalities` on `GET /v1/models` or `GET /health` before relying on vision.
+- On the live IQ2_XS install, `input_modalities` is `["text"]` only (no vision tower). An image request returns 400 (`this engine loaded no vision tower`). Re-check `input_modalities` on `GET /v1/models` or `GET /health` if the model is changed.
 
 ---
 
@@ -217,7 +217,7 @@ The Qwen3.8 family can take **one image per request** as an OpenAI `image_url` /
 The boot wrapper answers on ports 8000 and 8790. `GET /v1/*` and `GET /health` return **503** with `Retry-After: 60`:
 
 ```json
-{"error":{"message":"colibri is preparing the model","type":"model_loading","phase":"downloading","model":"qwen38-flash-next"}}
+{"error":{"message":"colibri is preparing the model","type":"model_loading","phase":"downloading","model":"qwen38-flash-next-iq2xs"}}
 ```
 
 (The object also includes progress fields such as `line` and `uptime_s`.) The chat entrance shows an HTML status page instead.
@@ -243,11 +243,11 @@ Successful responses may include the header `x-colibri-queue-wait-ms`.
 
 | Setting | Recommendation |
 |---|---|
-| Timeouts | Long. Budget ~12 s to first token, then ~3.5 tok/s, **including reasoning**. A 2 048-token cap can take on the order of 10 minutes in the worst case. Use a 10–15 minute overall timeout, and do not treat a quiet socket during reasoning as a hang if you are not streaming. |
+| Timeouts | Budget ~2 s to first token on a unique ~1,700-token prompt with `enable_thinking: false`, then ~67 tok/s after warmup and ~75–88 tok/s once warm, **including reasoning** if thinking is left on. A 2 048-token cap is typically well under a minute with thinking off; reasoning can still add time. Use a generous overall timeout (the Olares platform gateway currently cuts requests off at 20 minutes). Do not treat a quiet socket during reasoning as a hang if you are not streaming. |
 | Streaming | Prefer it, so you can show reasoning tokens and notice a stall. |
 | `max_tokens` | Always set it (1024–2048 is a reasonable starting range unless you need more). |
 | Retries | Retry **503** using `Retry-After` (60 s while loading, 5 s while the engine restarts). Retry **429** with backoff. Do not retry 400/401/404. A timed-out request may still be running on the single slot; wait or you will queue behind it. |
-| `apiTimeout` | The Olares entrance sets `apiTimeout: 0` (no proxy timeout), which is required at this speed. |
+| `apiTimeout` | The Colibri entrance sets `apiTimeout: 0`. A platform-wide Olares gateway in front of every app currently allows 20 minutes (raised from a 5-minute cap). An Olares update can reset that platform limit. |
 
 ---
 
@@ -256,7 +256,7 @@ Successful responses may include the header `x-colibri-queue-wait-ms`.
 ```text
 COLIBRI_BASE_URL=https://4c98fecb1.woojinc1205.olares.com/v1
 COLIBRI_ANTHROPIC_BASE_URL=https://4c98fecb1.woojinc1205.olares.com
-COLIBRI_MODEL=qwen38-flash-next
+COLIBRI_MODEL=qwen38-flash-next-iq2xs
 COLIBRI_API_KEY=local
 ```
 
@@ -277,7 +277,7 @@ curl -sS "$COLIBRI_BASE_URL/chat/completions" \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer ${COLIBRI_API_KEY:-local}" \
   -d '{
-    "model": "qwen38-flash-next",
+    "model": "qwen38-flash-next-iq2xs",
     "max_tokens": 512,
     "messages": [{"role": "user", "content": "Reply with the word pong."}]
   }'
@@ -292,7 +292,7 @@ curl -sS -N "$COLIBRI_BASE_URL/chat/completions" \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer ${COLIBRI_API_KEY:-local}" \
   -d '{
-    "model": "qwen38-flash-next",
+    "model": "qwen38-flash-next-iq2xs",
     "stream": true,
     "stream_options": {"include_usage": true},
     "max_tokens": 512,
@@ -318,7 +318,7 @@ curl -sS "$COLIBRI_ANTHROPIC_BASE_URL/v1/messages" \
   -H "Content-Type: application/json" \
   -H "x-api-key: ${COLIBRI_API_KEY:-local}" \
   -d '{
-    "model": "qwen38-flash-next",
+    "model": "qwen38-flash-next-iq2xs",
     "max_tokens": 512,
     "messages": [{"role": "user", "content": "Reply with the word pong."}]
   }'
@@ -338,7 +338,7 @@ client = OpenAI(
     timeout=900.0,
 )
 
-model = os.environ.get("COLIBRI_MODEL", "qwen38-flash-next")
+model = os.environ.get("COLIBRI_MODEL", "qwen38-flash-next-iq2xs")
 
 completion = client.chat.completions.create(
     model=model,
@@ -378,7 +378,7 @@ const client = new OpenAI({
   timeout: 900_000,
 });
 
-const model = process.env.COLIBRI_MODEL || "qwen38-flash-next";
+const model = process.env.COLIBRI_MODEL || "qwen38-flash-next-iq2xs";
 
 const completion = await client.chat.completions.create({
   model,
@@ -418,7 +418,7 @@ const colibri = createOpenAICompatible({
   apiKey: process.env.COLIBRI_API_KEY || "local",
 });
 
-const model = colibri(process.env.COLIBRI_MODEL || "qwen38-flash-next");
+const model = colibri(process.env.COLIBRI_MODEL || "qwen38-flash-next-iq2xs");
 
 const { text } = await generateText({
   model,
@@ -451,12 +451,12 @@ Give serverless routes a long `maxDuration` (for example 300–800 s on Vercel).
 |---|---|---|
 | HTTP 302 to `auth.woojinc1205.olares.com` | The entrance is private and the client has no Olares session | Use a signed-in browser, call in-cluster (§3.1), or wait for a public entrance + API key (not enabled). |
 | HTTP 503, `type: "model_loading"` | Download or engine load is still in progress | Wait and retry after `Retry-After` (60 s). Check the chat entrance status page. |
-| HTTP 503, `{"status":"restarting"}` | The engine process died and is being restarted | Retry after 5 s. A cold reload of this 186 GB model can take minutes. |
+| HTTP 503, `{"status":"restarting"}` | The engine process died and is being restarted | Retry after 5 s. A cold reload of this ~80 GB model can take a minute or two if weights are already on disk; a first-time download is much longer. |
 | HTTP 429 `queue_full` / `queue_timeout` | Another request is using the single slot, and the wait queue is full or timed out | Wait and retry. Avoid firing parallel requests. |
-| HTTP 404 `model_not_found` | `model` is not exactly `qwen38-flash-next` | Fix the id. |
+| HTTP 404 `model_not_found` | `model` is not exactly `qwen38-flash-next-iq2xs` | Use the new id. The previous id `qwen38-flash-next` now 404s. |
 | HTTP 400 `context_length_exceeded` | The prompt (and reserved answer room) does not fit | Shorten history, or send `"context_compaction": "auto"`. Confirm the live window with `/v1/models`. |
 | HTTP 401 `invalid_api_key` | A key has been configured and the header is missing or wrong | Send `Authorization: Bearer …` or `x-api-key`. |
-| Slow or "hung" request, no error | Reasoning is running at ~3.5 tok/s before any `content` | Stream and read `reasoning_content`. Raise timeouts. Set `max_tokens`. Use `enable_thinking: false` if you want a short direct answer. |
+| Slow or "hung" request, no error | Reasoning is running at ~75–88 tok/s (once warm) before any `content` | Stream and read `reasoning_content`. Raise timeouts. Set `max_tokens`. Use `enable_thinking: false` if you want a short direct answer. |
 | Image request 400 about a vision tower | The checkpoint did not load vision weights | Confirm `input_modalities` on `/v1/models`. Send text only, or reconvert with vision weights. |
 | Image request 400 about a URL | Remote URLs are not fetched | Send a base64 `data:` URI. |
 | Connection timeout from another Olares app | Cross-namespace policy may block the Service | See §3.1. Do not change NetworkPolicies without reporting first. |
@@ -468,15 +468,11 @@ A quick signed-in check: open `https://4c98fecb1.woojinc1205.olares.com/v1/model
 
 ## 13. What was not verified against the live process
 
-The following is documented from the pinned source and this chart, but could not be confirmed with a live call from this environment (the public entrance returns 302 without an Olares session, and this environment has no cluster credentials):
+Live calls on 7 Dec 2026 confirmed the catalog id `qwen38-flash-next-iq2xs`, a 65 536-token window, and `input_modalities: ["text"]`. The following is still unverified:
 
-- The exact live `context_length` / `context_tokens` chosen by auto context planning.
-- Whether `input_modalities` currently includes `image` (vision tower actually loaded).
 - Whether another Olares app namespace can open `colibriapi.colibri-woojinc1205:8000` (NetworkPolicy).
 - Whether a given version of the Vercel AI SDK forwards `reasoning_content` as a first-class stream part.
 - End-to-end behavior of `response_format` JSON mode and `context_compaction` on this host.
-
-Read `/v1/models` and `/health` once you are signed in if you need those values.
 
 ---
 
